@@ -71,7 +71,8 @@ export class PictoraStage extends Stage {
       deadLetterQueue: this.jobs.deadLetterQueue,
       queues: this.jobs.queues,
       purgeQueue: this.jobs.purgeQueue,
-      modelHealthFunction: this.jobs.modelHealthFunction,
+      table: this.data.table,
+      providerSecrets: this.jobs.providerSecrets,
     });
   }
 }

@@ -1,5 +1,4 @@
 import type { ModelConfig, Provider } from '@pictora/core';
-import { powertoolsMetrics, type EmitMetrics } from '@pictora/core/observability';
 import { createRegistryLoader, dynamoRegistrySource } from '@pictora/core/registry-store';
 import {
   bedrockModelAccess,
@@ -58,7 +57,7 @@ export type Catalogues = Partial<Record<Provider, () => Promise<ModelCatalogue>>
  * when it has one, else its provider model ID: it must still be listed,
  * not marked legacy, and not retire within 60 days, by the registry's `eolDate` or the provider's own date.
  * A provider whose list can't be read is reported as unavailable and none of its models are flagged, so an
- * outage doesn't raise a false alarm.
+ * outage doesn't raise a false warning.
  */
 export async function checkModelHealth(
   models: readonly ModelConfig[],
@@ -120,7 +119,7 @@ export type BedrockAccessCheck = (modelId: string) => Promise<BedrockModelAccess
  * callable by the account: agreement, authorization, entitlement and region all available, which is what
  * GPT-5.6 Luna failed in prod (#194) while still listed as active. A Gemini enhancer must be in the Gemini
  * models list. The mock isn't checked. A check that can't run marks the provider unavailable, as for the
- * image models, so an outage doesn't raise a false alarm.
+ * image models, so an outage doesn't raise a false warning.
  */
 export async function checkEnhancerHealth(
   report: ModelHealthReport,
@@ -180,10 +179,10 @@ export async function checkEnhancerHealth(
 }
 
 /**
- * Logs the report and publishes `ModelHealthProblems` (0 when all is well), which the model health alarm
- * watches. Each problem is an error line naming the model, for the alarm email's reader to find.
+ * Logs the report: an error line for each problem, naming the model, and a summary line. The weekly health
+ * report (#201) emails the same findings.
  */
-export function reportModelHealth(report: ModelHealthReport, metrics: EmitMetrics): void {
+export function logModelHealth(report: ModelHealthReport): void {
   for (const problem of report.problems) {
     log('ERROR', 'Model health problem', { ...problem });
   }
@@ -192,7 +191,6 @@ export function reportModelHealth(report: ModelHealthReport, metrics: EmitMetric
     problems: report.problems.length,
     unavailable: report.unavailable,
   });
-  metrics([{ name: 'ModelHealthProblems', value: report.problems.length, unit: 'Count' }]);
 }
 
 /**
@@ -216,25 +214,31 @@ export function deployedCatalogues(env: NodeJS.ProcessEnv = process.env): Catalo
   };
 }
 
-/** The deployed enhancer, from `ENHANCER_MODEL`, which the Jobs stack sets as on the app. */
+/** The deployed enhancer, from `ENHANCER_MODEL`, which the Monitoring stack sets as on the app. */
 export function deployedEnhancer(env: NodeJS.ProcessEnv = process.env): EnhancerModel {
   return parseEnhancerModel(env.ENHANCER_MODEL);
 }
 
-/** Runs daily from an EventBridge schedule over the environment's registry and its prompt enhancer. */
-export async function handler(): Promise<ModelHealthReport> {
-  const table = tableContext();
+/**
+ * Checks the environment's registry models and its prompt enhancer with the deployed credentials, and logs the
+ * result. The weekly health report runs it (#201).
+ */
+export async function runModelHealth(
+  now: Date,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<ModelHealthReport> {
+  const table = tableContext(env);
   const registry = createRegistryLoader({
     source: dynamoRegistrySource(table.client, table.tableName),
-    environment: workerEnvironment(),
+    environment: workerEnvironment(env),
   });
-  const enhancer = deployedEnhancer();
-  const catalogues = deployedCatalogues();
-  const models = await checkModelHealth(await registry.models(), catalogues, new Date());
+  const enhancer = deployedEnhancer(env);
+  const catalogues = deployedCatalogues(env);
+  const models = await checkModelHealth(await registry.models(), catalogues, now);
   const report = await checkEnhancerHealth(models, enhancer, {
     bedrockAccess: (modelId) => bedrockModelAccess(modelId),
     catalogues,
   });
-  reportModelHealth(report, powertoolsMetrics());
+  logModelHealth(report);
   return report;
 }

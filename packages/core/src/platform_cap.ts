@@ -3,8 +3,8 @@ import type { Quality } from './registry.js';
 /** The quality that keeps working once the month's platform spend reaches the cap (PRD, Global safeguards). */
 export const CAP_ALLOWED_QUALITY: Quality = 'draft';
 
-/** The spend alarms, as a percentage of the monthly cap (tech design 11). */
-export const SPEND_ALARM_PERCENTS = [80, 100] as const;
+/** The month's spend the weekly health report flags, as a percentage of the monthly cap (tech design 11). */
+export const SPEND_WARNING_PERCENTS = [80, 100] as const;
 
 /** The CloudWatch metric the worker publishes with the month's platform spend so far, in cents. */
 export const MONTHLY_SPEND_METRIC = 'MonthlySpendCents';

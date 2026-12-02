@@ -163,7 +163,7 @@ Run **Deploy → Run workflow**, pick `environment` and `sha`.
 | `dev` | None | `main` only | None (`e2e-dev` reads the site URL, `https://dev.pictora.rpillai.dev`, from the dev stack's outputs; an optional `SITE_URL` overrides it) | `E2E_USER_PASSWORD` (Cognito test user) |
 | `production` | Required reviewer: `rakeshsasidharan` (self-review allowed) | `main` only | None (the smoke test reads the site URL from the stack outputs) | None |
 
-Repository variables (not secrets; kept out of code so the public repo holds no account details): `AWS_ACCOUNT_ID`, `AWS_REGION` (`us-west-2`), `AWS_BUILD_ROLE_ARN`, `AWS_DEPLOY_ROLE_ARN`, `AWS_DIFF_ROLE_ARN`, `HOSTED_ZONE_ID` (Route 53 zone of `rpillai.dev`), `ALERT_EMAIL` (SNS alarm and budget alerts), `E2E_USER_EMAIL`.
+Repository variables (not secrets; kept out of code so the public repo holds no account details): `AWS_ACCOUNT_ID`, `AWS_REGION` (`us-west-2`), `AWS_BUILD_ROLE_ARN`, `AWS_DEPLOY_ROLE_ARN`, `AWS_DIFF_ROLE_ARN`, `HOSTED_ZONE_ID` (Route 53 zone of `rpillai.dev`), `ALERT_EMAIL` (the weekly health report and budget alerts), `E2E_USER_EMAIL`.
 
 Per-environment app settings (daily points, spend cap, queue concurrency, domain) live in CDK context in `infra/cdk.json`. A domain name is public anyway, so it can live there once chosen.
 

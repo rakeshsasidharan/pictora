@@ -185,7 +185,8 @@ async function deletePrefix(deps: PurgeDeps, prefix: string): Promise<number> {
 
 /**
  * Builds the purge queue consumer. A record that isn't a purge message, or whose purge threw, is reported as a
- * batch item failure, so SQS retries it and, after 3 receives, moves it to the dead-letter queue (which alarms).
+ * batch item failure, so SQS retries it and, after 3 receives, moves it to the dead-letter queue (which the weekly
+ * health report checks).
  */
 export function createPurgeHandler(
   run: (message: PurgeMessage) => Promise<PurgeOutcome>,
