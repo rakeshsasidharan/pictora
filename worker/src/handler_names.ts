@@ -2,7 +2,7 @@
 export const WORKER_HANDLERS = [
   'generate',
   'sweeper',
-  'model_health',
+  'health_report',
   'purge',
   'success_metrics',
   'batch_submit',

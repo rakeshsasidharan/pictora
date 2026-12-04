@@ -224,7 +224,7 @@ flowchart TB
 
 - Hosting: Next.js (standalone output) built as a container image in ECR and run on Lambda with the AWS Lambda Web Adapter, behind CloudFront via a Lambda Function URL; static assets are served from S3 through CloudFront. It scales to zero; the same image can move to ECS Fargate if Lambda limits on time or size become a problem.
 - Provider adapter interface: `generate(request)`, `edit(request)` and `capabilities()`, returning a common result (PNG bytes, seed, cost, provider request ID). Each provider is its own module.
-- The worker Lambda timeout is set to 3 minutes; SQS visibility timeout is above that; failed messages go to a dead-letter queue with an alarm.
+- The worker Lambda timeout is set to 3 minutes; SQS visibility timeout is above that; failed messages go to a dead-letter queue, which the weekly health report checks.
 - Images are stored as `s3://<bucket>/users/<userId>/<imageId>/v<n>.png`, with metadata in DynamoDB. The browser loads and downloads them through short-lived S3 presigned URLs (15 minutes); uploads use S3 presigned POST.
 - Infrastructure as code with AWS CDK (TypeScript), with separate dev and prod stacks.
 - P1 Bedrock calls use the worker's IAM role, with no API keys.
@@ -299,7 +299,7 @@ Legal review of the terms of service, content policy and privacy policy is a lau
 | Privacy | Images and prompts belong to the user; no training on user data (provider settings confirmed); deletion within 30 days; data stored in one US AWS region |
 | Accessibility | WCAG 2.2 AA; keyboard-friendly; alt text auto-generated for gallery images |
 | Responsiveness | Works from 360 px phone width to desktop |
-| Observability | Structured logs per job (job ID, user, model, latency, cost, outcome); metrics and alarms on error rate, p95 latency, queue depth and spend |
+| Observability | Structured logs per job (job ID, user, model, latency, cost, outcome); metrics, and a weekly health report email (no alarms, #201) on error rate, p95 latency, queue age, dead letters, model health and spend |
 | Browser support | Last 2 versions of Chrome, Safari, Firefox and Edge |
 
 ## Risks and dependencies
@@ -347,7 +347,7 @@ Public launch is November 6, 2026. The build is one developer working with codin
 | M2 Edit, enhancer, gallery | Multi-turn edits with versions; upload editing; enhancer on by default; gallery with rerun and delete |
 | M3 Safety, limits, admin | Moderation flow live; daily points and global cap enforced; admin registry, kill switches and spend dashboard; legal pages approved |
 | M4 Private beta | Invited users for one week; success metrics measured; p95 latency and error rate within targets |
-| Public launch | Beta issues fixed; alarms and budgets live; on-call runbook written |
+| Public launch | Beta issues fixed; alerts and budgets live (alarms, replaced after launch by the weekly health report, #201); on-call runbook written |
 | M5 Bedrock + tools (P1) | Stability models in the registry; upscale, remove background, erase and outpaint shipped |
 
 **Open questions**

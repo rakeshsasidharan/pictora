@@ -207,11 +207,18 @@ export type {
 export {
   CAP_ALLOWED_QUALITY,
   MONTHLY_SPEND_METRIC,
-  SPEND_ALARM_PERCENTS,
+  SPEND_WARNING_PERCENTS,
   metricsNamespace,
   pausedQuality,
   premiumPause,
 } from './platform_cap.js';
+export {
+  APP_5XX_PERCENT_THRESHOLD,
+  FAILURE_RATE_PERCENT_THRESHOLD,
+  HEALTH_REPORT_DAYS,
+  OLDEST_MESSAGE_THRESHOLD_SECONDS,
+  P95_LATENCY_THRESHOLD_MS,
+} from './health.js';
 export type { PremiumPause } from './platform_cap.js';
 export {
   CENTS_PER_POINT,

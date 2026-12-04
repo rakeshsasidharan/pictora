@@ -1259,11 +1259,6 @@ exports[`PictoraDev stage > matches the snapshot > PictoraDev-Jobs 1`] = `
         "Ref": "GeminiQueue107AFA75",
       },
     },
-    "PublishOutputRefModelHealthFunction9CDDF0038E3F9C7D": {
-      "Value": {
-        "Ref": "ModelHealthFunction9CDDF003",
-      },
-    },
     "PublishOutputRefOpenaiQueue9426766EC8AD9BB1": {
       "Value": {
         "Ref": "OpenaiQueue9426766E",
@@ -2045,286 +2040,6 @@ exports[`PictoraDev stage > matches the snapshot > PictoraDev-Jobs 1`] = `
         ],
       },
       "Type": "AWS::SQS::QueuePolicy",
-    },
-    "ModelHealthFunction9CDDF003": {
-      "DependsOn": [
-        "ModelHealthFunctionServiceRoleDefaultPolicy4A42599C",
-        "ModelHealthFunctionServiceRole899D1D57",
-      ],
-      "Properties": {
-        "Architectures": [
-          "arm64",
-        ],
-        "Code": {
-          "ImageUri": {
-            "Fn::Join": [
-              "",
-              [
-                {
-                  "Ref": "AWS::AccountId",
-                },
-                ".dkr.ecr.us-west-2.",
-                {
-                  "Ref": "AWS::URLSuffix",
-                },
-                "/pictora-worker@sha256:<asset-hash>",
-              ],
-            ],
-          },
-        },
-        "Environment": {
-          "Variables": {
-            "ENHANCER_MODEL": "mock",
-            "GEMINI_BACKEND": "api",
-            "GEMINI_SECRET_ID": "pictora/dev/gemini",
-            "GIT_SHA": "local",
-            "OPENAI_SECRET_ID": "pictora/dev/openai",
-            "PICTORA_ENV": "dev",
-            "TABLE_NAME": {
-              "Fn::GetStackOutput": {
-                "OutputName": "PublishOutputRefTableCD117FA15A08FEDB",
-                "Region": "us-west-2",
-                "StackName": "PictoraDev-Data",
-              },
-            },
-          },
-        },
-        "ImageConfig": {
-          "Command": [
-            "model_health.handler",
-          ],
-        },
-        "LoggingConfig": {
-          "LogGroup": {
-            "Ref": "ModelHealthLogGroup74BBD730",
-          },
-        },
-        "MemorySize": 512,
-        "PackageType": "Image",
-        "Role": {
-          "Fn::GetAtt": [
-            "ModelHealthFunctionServiceRole899D1D57",
-            "Arn",
-          ],
-        },
-        "Tags": [
-          {
-            "Key": "environment",
-            "Value": "dev",
-          },
-          {
-            "Key": "project",
-            "Value": "pictora",
-          },
-        ],
-        "Timeout": 120,
-      },
-      "Type": "AWS::Lambda::Function",
-    },
-    "ModelHealthFunctionServiceRole899D1D57": {
-      "Properties": {
-        "AssumeRolePolicyDocument": {
-          "Statement": [
-            {
-              "Action": "sts:AssumeRole",
-              "Effect": "Allow",
-              "Principal": {
-                "Service": "lambda.amazonaws.com",
-              },
-            },
-          ],
-          "Version": "2012-10-17",
-        },
-        "ManagedPolicyArns": [
-          {
-            "Fn::Join": [
-              "",
-              [
-                "arn:",
-                {
-                  "Ref": "AWS::Partition",
-                },
-                ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
-              ],
-            ],
-          },
-        ],
-        "Tags": [
-          {
-            "Key": "environment",
-            "Value": "dev",
-          },
-          {
-            "Key": "project",
-            "Value": "pictora",
-          },
-        ],
-      },
-      "Type": "AWS::IAM::Role",
-    },
-    "ModelHealthFunctionServiceRoleDefaultPolicy4A42599C": {
-      "Properties": {
-        "PolicyDocument": {
-          "Statement": [
-            {
-              "Action": [
-                "dynamodb:BatchGetItem",
-                "dynamodb:ConditionCheckItem",
-                "dynamodb:DescribeTable",
-                "dynamodb:GetItem",
-                "dynamodb:GetRecords",
-                "dynamodb:GetShardIterator",
-                "dynamodb:Query",
-                "dynamodb:Scan",
-              ],
-              "Effect": "Allow",
-              "Resource": [
-                {
-                  "Fn::GetStackOutput": {
-                    "OutputName": "PublishOutputFnGetAttTableCD117FA1Arn27EC6E03",
-                    "Region": "us-west-2",
-                    "StackName": "PictoraDev-Data",
-                  },
-                },
-                {
-                  "Fn::Join": [
-                    "",
-                    [
-                      {
-                        "Fn::GetStackOutput": {
-                          "OutputName": "PublishOutputFnGetAttTableCD117FA1Arn27EC6E03",
-                          "Region": "us-west-2",
-                          "StackName": "PictoraDev-Data",
-                        },
-                      },
-                      "/index/*",
-                    ],
-                  ],
-                },
-              ],
-            },
-            {
-              "Action": [
-                "secretsmanager:DescribeSecret",
-                "secretsmanager:GetSecretValue",
-              ],
-              "Effect": "Allow",
-              "Resource": [
-                {
-                  "Fn::Join": [
-                    "",
-                    [
-                      "arn:aws:secretsmanager:us-west-2:",
-                      {
-                        "Ref": "AWS::AccountId",
-                      },
-                      ":secret:pictora/dev/gemini-??????",
-                    ],
-                  ],
-                },
-                {
-                  "Fn::Join": [
-                    "",
-                    [
-                      "arn:aws:secretsmanager:us-west-2:",
-                      {
-                        "Ref": "AWS::AccountId",
-                      },
-                      ":secret:pictora/dev/openai-??????",
-                    ],
-                  ],
-                },
-              ],
-            },
-            {
-              "Action": [
-                "bedrock:GetFoundationModelAvailability",
-                "bedrock:ListFoundationModels",
-                "bedrock:ListInferenceProfiles",
-              ],
-              "Effect": "Allow",
-              "Resource": "*",
-            },
-          ],
-          "Version": "2012-10-17",
-        },
-        "PolicyName": "ModelHealthFunctionServiceRoleDefaultPolicy4A42599C",
-        "Roles": [
-          {
-            "Ref": "ModelHealthFunctionServiceRole899D1D57",
-          },
-        ],
-      },
-      "Type": "AWS::IAM::Policy",
-    },
-    "ModelHealthLogGroup74BBD730": {
-      "DeletionPolicy": "Delete",
-      "Properties": {
-        "RetentionInDays": 30,
-        "Tags": [
-          {
-            "Key": "environment",
-            "Value": "dev",
-          },
-          {
-            "Key": "project",
-            "Value": "pictora",
-          },
-        ],
-      },
-      "Type": "AWS::Logs::LogGroup",
-      "UpdateReplacePolicy": "Delete",
-    },
-    "ModelHealthSchedule035CE19B": {
-      "Properties": {
-        "Description": "Checks every enabled Pictora model still exists with its provider",
-        "ScheduleExpression": "cron(0 6 * * ? *)",
-        "State": "ENABLED",
-        "Tags": [
-          {
-            "Key": "environment",
-            "Value": "dev",
-          },
-          {
-            "Key": "project",
-            "Value": "pictora",
-          },
-        ],
-        "Targets": [
-          {
-            "Arn": {
-              "Fn::GetAtt": [
-                "ModelHealthFunction9CDDF003",
-                "Arn",
-              ],
-            },
-            "Id": "Target0",
-            "RetryPolicy": {
-              "MaximumRetryAttempts": 0,
-            },
-          },
-        ],
-      },
-      "Type": "AWS::Events::Rule",
-    },
-    "ModelHealthScheduleAllowEventRulePictoraDevJobsModelHealthFunction1526DA86B903A4E6": {
-      "Properties": {
-        "Action": "lambda:InvokeFunction",
-        "FunctionName": {
-          "Fn::GetAtt": [
-            "ModelHealthFunction9CDDF003",
-            "Arn",
-          ],
-        },
-        "Principal": "events.amazonaws.com",
-        "SourceArn": {
-          "Fn::GetAtt": [
-            "ModelHealthSchedule035CE19B",
-            "Arn",
-          ],
-        },
-      },
-      "Type": "AWS::Lambda::Permission",
     },
     "OpenaiQueue9426766E": {
       "DeletionPolicy": "Delete",
@@ -3853,185 +3568,6 @@ exports[`PictoraDev stage > matches the snapshot > PictoraDev-Monitoring 1`] = `
       },
       "Type": "AWS::SNS::TopicPolicy",
     },
-    "App5xxAlarmF5C54B45": {
-      "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "AlarmDescription": "Over 1% of app requests returned 5xx",
-        "AlarmName": "pictora-dev-app-5xx",
-        "ComparisonOperator": "GreaterThanThreshold",
-        "EvaluationPeriods": 3,
-        "Metrics": [
-          {
-            "Expression": "IF(requests > 0, 100 * errors / requests, 0)",
-            "Id": "expr_1",
-            "Label": "App 5xx %",
-            "ReturnData": true,
-          },
-          {
-            "Id": "errors",
-            "MetricStat": {
-              "Metric": {
-                "Dimensions": [
-                  {
-                    "Name": "FunctionName",
-                    "Value": {
-                      "Fn::GetStackOutput": {
-                        "OutputName": "PublishOutputRefAppFunction05AF654E19932940",
-                        "Region": "us-west-2",
-                        "StackName": "PictoraDev-Web",
-                      },
-                    },
-                  },
-                ],
-                "MetricName": "Url5xxCount",
-                "Namespace": "AWS/Lambda",
-              },
-              "Period": 300,
-              "Stat": "Sum",
-            },
-            "ReturnData": false,
-          },
-          {
-            "Id": "requests",
-            "MetricStat": {
-              "Metric": {
-                "Dimensions": [
-                  {
-                    "Name": "FunctionName",
-                    "Value": {
-                      "Fn::GetStackOutput": {
-                        "OutputName": "PublishOutputRefAppFunction05AF654E19932940",
-                        "Region": "us-west-2",
-                        "StackName": "PictoraDev-Web",
-                      },
-                    },
-                  },
-                ],
-                "MetricName": "UrlRequestCount",
-                "Namespace": "AWS/Lambda",
-              },
-              "Period": 300,
-              "Stat": "Sum",
-            },
-            "ReturnData": false,
-          },
-        ],
-        "OKActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "Tags": [
-          {
-            "Key": "environment",
-            "Value": "dev",
-          },
-          {
-            "Key": "project",
-            "Value": "pictora",
-          },
-        ],
-        "Threshold": 1,
-        "TreatMissingData": "notBreaching",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
-    "BedrockLatencyAlarmDB03ADD8": {
-      "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "AlarmDescription": "p95 bedrock latency was over 60 s for 15 minutes",
-        "AlarmName": "pictora-dev-bedrock-p95-latency",
-        "ComparisonOperator": "GreaterThanThreshold",
-        "Dimensions": [
-          {
-            "Name": "provider",
-            "Value": "bedrock",
-          },
-          {
-            "Name": "service",
-            "Value": "pictora",
-          },
-        ],
-        "EvaluationPeriods": 1,
-        "ExtendedStatistic": "p95",
-        "MetricName": "ProviderLatencyMs",
-        "Namespace": "Pictora/dev",
-        "OKActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "Period": 900,
-        "Tags": [
-          {
-            "Key": "environment",
-            "Value": "dev",
-          },
-          {
-            "Key": "project",
-            "Value": "pictora",
-          },
-        ],
-        "Threshold": 60000,
-        "TreatMissingData": "notBreaching",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
-    "BedrockOldestMessageAlarmD2AD3289": {
-      "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "AlarmDescription": "A message has waited in the bedrock queue for over 5 minutes",
-        "AlarmName": "pictora-dev-bedrock-oldest-message",
-        "ComparisonOperator": "GreaterThanThreshold",
-        "Dimensions": [
-          {
-            "Name": "QueueName",
-            "Value": {
-              "Fn::GetStackOutput": {
-                "OutputName": "PublishOutputFnGetAttBedrockQueue897D9489QueueNameC69C9A80",
-                "Region": "us-west-2",
-                "StackName": "PictoraDev-Jobs",
-              },
-            },
-          },
-        ],
-        "EvaluationPeriods": 1,
-        "MetricName": "ApproximateAgeOfOldestMessage",
-        "Namespace": "AWS/SQS",
-        "OKActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "Period": 300,
-        "Statistic": "Maximum",
-        "Tags": [
-          {
-            "Key": "environment",
-            "Value": "dev",
-          },
-          {
-            "Key": "project",
-            "Value": "pictora",
-          },
-        ],
-        "Threshold": 300,
-        "TreatMissingData": "notBreaching",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
     "Budget": {
       "Properties": {
         "Budget": {
@@ -4125,7 +3661,7 @@ exports[`PictoraDev stage > matches the snapshot > PictoraDev-Monitoring 1`] = `
               {
                 "Ref": "AWS::Region",
               },
-              "","metrics":[[{"label":"Failed jobs %","expression":"IF(FILL(s, 0) + FILL(f, 0) + FILL(b, 0) > 0, 100 * FILL(f, 0) / (FILL(s, 0) + FILL(f, 0) + FILL(b, 0)), 0)"}],["Pictora/dev","JobsSucceeded","service","pictora",{"id":"s","visible":false,"stat":"Sum"}],["Pictora/dev","JobsFailed","service","pictora",{"id":"f","visible":false,"stat":"Sum"}],["Pictora/dev","JobsBlocked","service","pictora",{"id":"b","visible":false,"stat":"Sum"}]],"annotations":{"horizontal":[{"value":5,"label":"Alarm","yAxis":"left"}]},"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":16,"y":0,"properties":{"view":"timeSeries","title":"App 5xx (%)","region":"",
+              "","metrics":[[{"label":"Failed jobs %","expression":"IF(FILL(s, 0) + FILL(f, 0) + FILL(b, 0) > 0, 100 * FILL(f, 0) / (FILL(s, 0) + FILL(f, 0) + FILL(b, 0)), 0)"}],["Pictora/dev","JobsSucceeded","service","pictora",{"id":"s","visible":false,"stat":"Sum"}],["Pictora/dev","JobsFailed","service","pictora",{"id":"f","visible":false,"stat":"Sum"}],["Pictora/dev","JobsBlocked","service","pictora",{"id":"b","visible":false,"stat":"Sum"}]],"annotations":{"horizontal":[{"value":5,"label":"Threshold","yAxis":"left"}]},"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":16,"y":0,"properties":{"view":"timeSeries","title":"App 5xx (%)","region":"",
               {
                 "Ref": "AWS::Region",
               },
@@ -4145,7 +3681,7 @@ exports[`PictoraDev stage > matches the snapshot > PictoraDev-Monitoring 1`] = `
                   "StackName": "PictoraDev-Web",
                 },
               },
-              "",{"id":"requests","visible":false,"stat":"Sum"}]],"annotations":{"horizontal":[{"value":1,"label":"Alarm","yAxis":"left"}]},"yAxis":{}}},{"type":"metric","width":12,"height":6,"x":0,"y":6,"properties":{"view":"timeSeries","title":"Provider latency p50 (ms)","region":"",
+              "",{"id":"requests","visible":false,"stat":"Sum"}]],"annotations":{"horizontal":[{"value":1,"label":"Threshold","yAxis":"left"}]},"yAxis":{}}},{"type":"metric","width":12,"height":6,"x":0,"y":6,"properties":{"view":"timeSeries","title":"Provider latency p50 (ms)","region":"",
               {
                 "Ref": "AWS::Region",
               },
@@ -4153,7 +3689,7 @@ exports[`PictoraDev stage > matches the snapshot > PictoraDev-Monitoring 1`] = `
               {
                 "Ref": "AWS::Region",
               },
-              "","metrics":[["Pictora/dev","ProviderLatencyMs","provider","openai","service","pictora",{"label":"openai","stat":"p95"}],["Pictora/dev","ProviderLatencyMs","provider","gemini","service","pictora",{"label":"gemini","stat":"p95"}],["Pictora/dev","ProviderLatencyMs","provider","bedrock","service","pictora",{"label":"bedrock","stat":"p95"}]],"annotations":{"horizontal":[{"value":60000,"label":"Alarm","yAxis":"left"}]},"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":0,"y":12,"properties":{"view":"timeSeries","title":"Queue depth","region":"",
+              "","metrics":[["Pictora/dev","ProviderLatencyMs","provider","openai","service","pictora",{"label":"openai","stat":"p95"}],["Pictora/dev","ProviderLatencyMs","provider","gemini","service","pictora",{"label":"gemini","stat":"p95"}],["Pictora/dev","ProviderLatencyMs","provider","bedrock","service","pictora",{"label":"bedrock","stat":"p95"}]],"annotations":{"horizontal":[{"value":60000,"label":"Threshold","yAxis":"left"}]},"yAxis":{}}},{"type":"metric","width":8,"height":6,"x":0,"y":12,"properties":{"view":"timeSeries","title":"Queue depth","region":"",
               {
                 "Ref": "AWS::Region",
               },
@@ -4267,396 +3803,125 @@ exports[`PictoraDev stage > matches the snapshot > PictoraDev-Monitoring 1`] = `
       },
       "Type": "AWS::CloudWatch::Dashboard",
     },
-    "DeadLetterAlarmBB7AE56D": {
+    "HealthReportFunction1AA8EA2D": {
+      "DependsOn": [
+        "HealthReportFunctionServiceRoleDefaultPolicy5F5CF25A",
+        "HealthReportFunctionServiceRoleE191BFCA",
+      ],
       "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
+        "Architectures": [
+          "arm64",
         ],
-        "AlarmDescription": "Job messages are in the dead-letter queue",
-        "AlarmName": "pictora-dev-dlq",
-        "ComparisonOperator": "GreaterThanThreshold",
-        "Dimensions": [
-          {
-            "Name": "QueueName",
-            "Value": {
+        "Code": {
+          "ImageUri": {
+            "Fn::Join": [
+              "",
+              [
+                {
+                  "Ref": "AWS::AccountId",
+                },
+                ".dkr.ecr.us-west-2.",
+                {
+                  "Ref": "AWS::URLSuffix",
+                },
+                "/pictora-worker@sha256:<asset-hash>",
+              ],
+            ],
+          },
+        },
+        "Environment": {
+          "Variables": {
+            "ALERT_TOPIC_ARN": {
+              "Ref": "AlertTopic2720D535",
+            },
+            "APP_FUNCTION_NAME": {
+              "Fn::GetStackOutput": {
+                "OutputName": "PublishOutputRefAppFunction05AF654E19932940",
+                "Region": "us-west-2",
+                "StackName": "PictoraDev-Web",
+              },
+            },
+            "DEAD_LETTER_QUEUE": {
               "Fn::GetStackOutput": {
                 "OutputName": "PublishOutputFnGetAttDeadLetterQueue9F481546QueueName1ED4E350",
                 "Region": "us-west-2",
                 "StackName": "PictoraDev-Jobs",
               },
             },
-          },
-        ],
-        "EvaluationPeriods": 1,
-        "MetricName": "ApproximateNumberOfMessagesVisible",
-        "Namespace": "AWS/SQS",
-        "OKActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "Period": 300,
-        "Statistic": "Maximum",
-        "Tags": [
-          {
-            "Key": "environment",
-            "Value": "dev",
-          },
-          {
-            "Key": "project",
-            "Value": "pictora",
-          },
-        ],
-        "Threshold": 0,
-        "TreatMissingData": "notBreaching",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
-    "FailureRateAlarm96A96B19": {
-      "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "AlarmDescription": "Over 5% of finished jobs failed in 15 minutes",
-        "AlarmName": "pictora-dev-failure-rate",
-        "ComparisonOperator": "GreaterThanThreshold",
-        "EvaluationPeriods": 1,
-        "Metrics": [
-          {
-            "Expression": "IF(FILL(s, 0) + FILL(f, 0) + FILL(b, 0) > 0, 100 * FILL(f, 0) / (FILL(s, 0) + FILL(f, 0) + FILL(b, 0)), 0)",
-            "Id": "expr_1",
-            "Label": "Failed jobs %",
-            "ReturnData": true,
-          },
-          {
-            "Id": "s",
-            "MetricStat": {
-              "Metric": {
-                "Dimensions": [
-                  {
-                    "Name": "service",
-                    "Value": "pictora",
-                  },
-                ],
-                "MetricName": "JobsSucceeded",
-                "Namespace": "Pictora/dev",
-              },
-              "Period": 900,
-              "Stat": "Sum",
-            },
-            "ReturnData": false,
-          },
-          {
-            "Id": "f",
-            "MetricStat": {
-              "Metric": {
-                "Dimensions": [
-                  {
-                    "Name": "service",
-                    "Value": "pictora",
-                  },
-                ],
-                "MetricName": "JobsFailed",
-                "Namespace": "Pictora/dev",
-              },
-              "Period": 900,
-              "Stat": "Sum",
-            },
-            "ReturnData": false,
-          },
-          {
-            "Id": "b",
-            "MetricStat": {
-              "Metric": {
-                "Dimensions": [
-                  {
-                    "Name": "service",
-                    "Value": "pictora",
-                  },
-                ],
-                "MetricName": "JobsBlocked",
-                "Namespace": "Pictora/dev",
-              },
-              "Period": 900,
-              "Stat": "Sum",
-            },
-            "ReturnData": false,
-          },
-        ],
-        "OKActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "Tags": [
-          {
-            "Key": "environment",
-            "Value": "dev",
-          },
-          {
-            "Key": "project",
-            "Value": "pictora",
-          },
-        ],
-        "Threshold": 5,
-        "TreatMissingData": "notBreaching",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
-    "GeminiLatencyAlarm34D5A79B": {
-      "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "AlarmDescription": "p95 gemini latency was over 60 s for 15 minutes",
-        "AlarmName": "pictora-dev-gemini-p95-latency",
-        "ComparisonOperator": "GreaterThanThreshold",
-        "Dimensions": [
-          {
-            "Name": "provider",
-            "Value": "gemini",
-          },
-          {
-            "Name": "service",
-            "Value": "pictora",
-          },
-        ],
-        "EvaluationPeriods": 1,
-        "ExtendedStatistic": "p95",
-        "MetricName": "ProviderLatencyMs",
-        "Namespace": "Pictora/dev",
-        "OKActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "Period": 900,
-        "Tags": [
-          {
-            "Key": "environment",
-            "Value": "dev",
-          },
-          {
-            "Key": "project",
-            "Value": "pictora",
-          },
-        ],
-        "Threshold": 60000,
-        "TreatMissingData": "notBreaching",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
-    "GeminiOldestMessageAlarmFBDE5658": {
-      "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "AlarmDescription": "A message has waited in the gemini queue for over 5 minutes",
-        "AlarmName": "pictora-dev-gemini-oldest-message",
-        "ComparisonOperator": "GreaterThanThreshold",
-        "Dimensions": [
-          {
-            "Name": "QueueName",
-            "Value": {
+            "ENHANCER_MODEL": "mock",
+            "GEMINI_BACKEND": "api",
+            "GEMINI_SECRET_ID": "pictora/dev/gemini",
+            "GIT_SHA": "local",
+            "OPENAI_SECRET_ID": "pictora/dev/openai",
+            "PICTORA_ENV": "dev",
+            "SPEND_CAP_CENTS": "2000",
+            "TABLE_NAME": {
               "Fn::GetStackOutput": {
-                "OutputName": "PublishOutputFnGetAttGeminiQueue107AFA75QueueNameD3775EA9",
+                "OutputName": "PublishOutputRefTableCD117FA15A08FEDB",
                 "Region": "us-west-2",
-                "StackName": "PictoraDev-Jobs",
+                "StackName": "PictoraDev-Data",
               },
             },
-          },
-        ],
-        "EvaluationPeriods": 1,
-        "MetricName": "ApproximateAgeOfOldestMessage",
-        "Namespace": "AWS/SQS",
-        "OKActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "Period": 300,
-        "Statistic": "Maximum",
-        "Tags": [
-          {
-            "Key": "environment",
-            "Value": "dev",
-          },
-          {
-            "Key": "project",
-            "Value": "pictora",
-          },
-        ],
-        "Threshold": 300,
-        "TreatMissingData": "notBreaching",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
-    "ModelHealthAlarm56D3343B": {
-      "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "AlarmDescription": "A registered model is missing at its provider, deprecated, or retires within 60 days, or the check failed. The model_health logs name the model.",
-        "AlarmName": "pictora-dev-model-health",
-        "ComparisonOperator": "GreaterThanThreshold",
-        "EvaluationPeriods": 1,
-        "Metrics": [
-          {
-            "Expression": "FILL(problems, 0) + FILL(errors, 0)",
-            "Id": "expr_1",
-            "Label": "Model health problems",
-            "ReturnData": true,
-          },
-          {
-            "Id": "problems",
-            "MetricStat": {
-              "Metric": {
-                "Dimensions": [
+            "WATCHED_QUEUES": {
+              "Fn::Join": [
+                "",
+                [
+                  "{"openai":"",
                   {
-                    "Name": "service",
-                    "Value": "pictora",
-                  },
-                ],
-                "MetricName": "ModelHealthProblems",
-                "Namespace": "Pictora/dev",
-              },
-              "Period": 86400,
-              "Stat": "Maximum",
-            },
-            "ReturnData": false,
-          },
-          {
-            "Id": "errors",
-            "MetricStat": {
-              "Metric": {
-                "Dimensions": [
-                  {
-                    "Name": "FunctionName",
-                    "Value": {
-                      "Fn::GetStackOutput": {
-                        "OutputName": "PublishOutputRefModelHealthFunction9CDDF0038E3F9C7D",
-                        "Region": "us-west-2",
-                        "StackName": "PictoraDev-Jobs",
-                      },
+                    "Fn::GetStackOutput": {
+                      "OutputName": "PublishOutputFnGetAttOpenaiQueue9426766EQueueNameC70B11E5",
+                      "Region": "us-west-2",
+                      "StackName": "PictoraDev-Jobs",
                     },
                   },
+                  "","gemini":"",
+                  {
+                    "Fn::GetStackOutput": {
+                      "OutputName": "PublishOutputFnGetAttGeminiQueue107AFA75QueueNameD3775EA9",
+                      "Region": "us-west-2",
+                      "StackName": "PictoraDev-Jobs",
+                    },
+                  },
+                  "","bedrock":"",
+                  {
+                    "Fn::GetStackOutput": {
+                      "OutputName": "PublishOutputFnGetAttBedrockQueue897D9489QueueNameC69C9A80",
+                      "Region": "us-west-2",
+                      "StackName": "PictoraDev-Jobs",
+                    },
+                  },
+                  "","purge":"",
+                  {
+                    "Fn::GetStackOutput": {
+                      "OutputName": "PublishOutputFnGetAttPurgeQueueDB15AA5EQueueName194774FC",
+                      "Region": "us-west-2",
+                      "StackName": "PictoraDev-Jobs",
+                    },
+                  },
+                  ""}",
                 ],
-                "MetricName": "Errors",
-                "Namespace": "AWS/Lambda",
-              },
-              "Period": 86400,
-              "Stat": "Sum",
-            },
-            "ReturnData": false,
-          },
-        ],
-        "OKActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "Tags": [
-          {
-            "Key": "environment",
-            "Value": "dev",
-          },
-          {
-            "Key": "project",
-            "Value": "pictora",
-          },
-        ],
-        "Threshold": 0,
-        "TreatMissingData": "notBreaching",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
-    "OpenaiLatencyAlarmA47F9C1A": {
-      "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "AlarmDescription": "p95 openai latency was over 60 s for 15 minutes",
-        "AlarmName": "pictora-dev-openai-p95-latency",
-        "ComparisonOperator": "GreaterThanThreshold",
-        "Dimensions": [
-          {
-            "Name": "provider",
-            "Value": "openai",
-          },
-          {
-            "Name": "service",
-            "Value": "pictora",
-          },
-        ],
-        "EvaluationPeriods": 1,
-        "ExtendedStatistic": "p95",
-        "MetricName": "ProviderLatencyMs",
-        "Namespace": "Pictora/dev",
-        "OKActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "Period": 900,
-        "Tags": [
-          {
-            "Key": "environment",
-            "Value": "dev",
-          },
-          {
-            "Key": "project",
-            "Value": "pictora",
-          },
-        ],
-        "Threshold": 60000,
-        "TreatMissingData": "notBreaching",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
-    "OpenaiOldestMessageAlarm258C8C95": {
-      "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "AlarmDescription": "A message has waited in the openai queue for over 5 minutes",
-        "AlarmName": "pictora-dev-openai-oldest-message",
-        "ComparisonOperator": "GreaterThanThreshold",
-        "Dimensions": [
-          {
-            "Name": "QueueName",
-            "Value": {
-              "Fn::GetStackOutput": {
-                "OutputName": "PublishOutputFnGetAttOpenaiQueue9426766EQueueNameC70B11E5",
-                "Region": "us-west-2",
-                "StackName": "PictoraDev-Jobs",
-              },
+              ],
             },
           },
-        ],
-        "EvaluationPeriods": 1,
-        "MetricName": "ApproximateAgeOfOldestMessage",
-        "Namespace": "AWS/SQS",
-        "OKActions": [
-          {
-            "Ref": "AlertTopic2720D535",
+        },
+        "ImageConfig": {
+          "Command": [
+            "health_report.handler",
+          ],
+        },
+        "LoggingConfig": {
+          "LogGroup": {
+            "Ref": "HealthReportLogGroup68ADAD42",
           },
-        ],
-        "Period": 300,
-        "Statistic": "Maximum",
+        },
+        "MemorySize": 512,
+        "PackageType": "Image",
+        "Role": {
+          "Fn::GetAtt": [
+            "HealthReportFunctionServiceRoleE191BFCA",
+            "Arn",
+          ],
+        },
         "Tags": [
           {
             "Key": "environment",
@@ -4667,117 +3932,239 @@ exports[`PictoraDev stage > matches the snapshot > PictoraDev-Monitoring 1`] = `
             "Value": "pictora",
           },
         ],
-        "Threshold": 300,
-        "TreatMissingData": "notBreaching",
+        "Timeout": 180,
       },
-      "Type": "AWS::CloudWatch::Alarm",
+      "Type": "AWS::Lambda::Function",
     },
-    "PurgeOldestMessageAlarmC3ADAC73": {
+    "HealthReportFunctionEventInvokeConfigF2B6E03B": {
       "Properties": {
-        "AlarmActions": [
+        "DestinationConfig": {
+          "OnFailure": {
+            "Destination": {
+              "Ref": "AlertTopic2720D535",
+            },
+          },
+        },
+        "FunctionName": {
+          "Ref": "HealthReportFunction1AA8EA2D",
+        },
+        "MaximumRetryAttempts": 0,
+        "Qualifier": "$LATEST",
+      },
+      "Type": "AWS::Lambda::EventInvokeConfig",
+    },
+    "HealthReportFunctionServiceRoleDefaultPolicy5F5CF25A": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sns:Publish",
+              "Effect": "Allow",
+              "Resource": {
+                "Ref": "AlertTopic2720D535",
+              },
+            },
+            {
+              "Action": [
+                "dynamodb:BatchGetItem",
+                "dynamodb:ConditionCheckItem",
+                "dynamodb:DescribeTable",
+                "dynamodb:GetItem",
+                "dynamodb:GetRecords",
+                "dynamodb:GetShardIterator",
+                "dynamodb:Query",
+                "dynamodb:Scan",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetStackOutput": {
+                    "OutputName": "PublishOutputFnGetAttTableCD117FA1Arn27EC6E03",
+                    "Region": "us-west-2",
+                    "StackName": "PictoraDev-Data",
+                  },
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetStackOutput": {
+                          "OutputName": "PublishOutputFnGetAttTableCD117FA1Arn27EC6E03",
+                          "Region": "us-west-2",
+                          "StackName": "PictoraDev-Data",
+                        },
+                      },
+                      "/index/*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": [
+                "secretsmanager:DescribeSecret",
+                "secretsmanager:GetSecretValue",
+              ],
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:aws:secretsmanager:us-west-2:",
+                      {
+                        "Ref": "AWS::AccountId",
+                      },
+                      ":secret:pictora/dev/gemini-??????",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:aws:secretsmanager:us-west-2:",
+                      {
+                        "Ref": "AWS::AccountId",
+                      },
+                      ":secret:pictora/dev/openai-??????",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": [
+                "bedrock:GetFoundationModelAvailability",
+                "bedrock:ListFoundationModels",
+                "bedrock:ListInferenceProfiles",
+                "cloudwatch:GetMetricData",
+              ],
+              "Effect": "Allow",
+              "Resource": "*",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "HealthReportFunctionServiceRoleDefaultPolicy5F5CF25A",
+        "Roles": [
           {
-            "Ref": "AlertTopic2720D535",
+            "Ref": "HealthReportFunctionServiceRoleE191BFCA",
           },
         ],
-        "AlarmDescription": "A message has waited in the purge queue for over 5 minutes",
-        "AlarmName": "pictora-dev-purge-oldest-message",
-        "ComparisonOperator": "GreaterThanThreshold",
-        "Dimensions": [
-          {
-            "Name": "QueueName",
-            "Value": {
-              "Fn::GetStackOutput": {
-                "OutputName": "PublishOutputFnGetAttPurgeQueueDB15AA5EQueueName194774FC",
-                "Region": "us-west-2",
-                "StackName": "PictoraDev-Jobs",
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "HealthReportFunctionServiceRoleE191BFCA": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com",
               },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "ManagedPolicyArns": [
+          {
+            "Fn::Join": [
+              "",
+              [
+                "arn:",
+                {
+                  "Ref": "AWS::Partition",
+                },
+                ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
+              ],
+            ],
+          },
+        ],
+        "Tags": [
+          {
+            "Key": "environment",
+            "Value": "dev",
+          },
+          {
+            "Key": "project",
+            "Value": "pictora",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "HealthReportLogGroup68ADAD42": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "RetentionInDays": 30,
+        "Tags": [
+          {
+            "Key": "environment",
+            "Value": "dev",
+          },
+          {
+            "Key": "project",
+            "Value": "pictora",
+          },
+        ],
+      },
+      "Type": "AWS::Logs::LogGroup",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "HealthReportScheduleAllowEventRulePictoraDevMonitoringHealthReportFunctionC96C9248762B2EA4": {
+      "Properties": {
+        "Action": "lambda:InvokeFunction",
+        "FunctionName": {
+          "Fn::GetAtt": [
+            "HealthReportFunction1AA8EA2D",
+            "Arn",
+          ],
+        },
+        "Principal": "events.amazonaws.com",
+        "SourceArn": {
+          "Fn::GetAtt": [
+            "HealthReportScheduleE91E56B0",
+            "Arn",
+          ],
+        },
+      },
+      "Type": "AWS::Lambda::Permission",
+    },
+    "HealthReportScheduleE91E56B0": {
+      "Properties": {
+        "Description": "Emails the weekly Pictora health report",
+        "ScheduleExpression": "cron(0 6 ? * MON *)",
+        "State": "ENABLED",
+        "Tags": [
+          {
+            "Key": "environment",
+            "Value": "dev",
+          },
+          {
+            "Key": "project",
+            "Value": "pictora",
+          },
+        ],
+        "Targets": [
+          {
+            "Arn": {
+              "Fn::GetAtt": [
+                "HealthReportFunction1AA8EA2D",
+                "Arn",
+              ],
+            },
+            "Id": "Target0",
+            "RetryPolicy": {
+              "MaximumRetryAttempts": 0,
             },
           },
         ],
-        "EvaluationPeriods": 1,
-        "MetricName": "ApproximateAgeOfOldestMessage",
-        "Namespace": "AWS/SQS",
-        "OKActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "Period": 300,
-        "Statistic": "Maximum",
-        "Tags": [
-          {
-            "Key": "environment",
-            "Value": "dev",
-          },
-          {
-            "Key": "project",
-            "Value": "pictora",
-          },
-        ],
-        "Threshold": 300,
-        "TreatMissingData": "notBreaching",
       },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
-    "Spend100Alarm31A17E06": {
-      "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "AlarmDescription": "Provider spend this month reached 100% of the $20 platform cap; premium qualities are paused until next month",
-        "AlarmName": "pictora-dev-spend-100",
-        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
-        "EvaluationPeriods": 1,
-        "MetricName": "MonthlySpendCents",
-        "Namespace": "Pictora/dev",
-        "Period": 300,
-        "Statistic": "Maximum",
-        "Tags": [
-          {
-            "Key": "environment",
-            "Value": "dev",
-          },
-          {
-            "Key": "project",
-            "Value": "pictora",
-          },
-        ],
-        "Threshold": 2000,
-        "TreatMissingData": "ignore",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
-    },
-    "Spend80Alarm31128DA8": {
-      "Properties": {
-        "AlarmActions": [
-          {
-            "Ref": "AlertTopic2720D535",
-          },
-        ],
-        "AlarmDescription": "Provider spend this month reached 80% of the $20 platform cap",
-        "AlarmName": "pictora-dev-spend-80",
-        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
-        "EvaluationPeriods": 1,
-        "MetricName": "MonthlySpendCents",
-        "Namespace": "Pictora/dev",
-        "Period": 300,
-        "Statistic": "Maximum",
-        "Tags": [
-          {
-            "Key": "environment",
-            "Value": "dev",
-          },
-          {
-            "Key": "project",
-            "Value": "pictora",
-          },
-        ],
-        "Threshold": 1600,
-        "TreatMissingData": "ignore",
-      },
-      "Type": "AWS::CloudWatch::Alarm",
+      "Type": "AWS::Events::Rule",
     },
   },
   "Rules": {

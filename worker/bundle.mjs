@@ -6,7 +6,7 @@ import { build } from 'esbuild';
 const ENTRY_POINTS = [
   'generate',
   'sweeper',
-  'model_health',
+  'health_report',
   'purge',
   'success_metrics',
   'batch_submit',

@@ -46,8 +46,8 @@ export interface EnvironmentSettings {
   /** Points each user gets per UTC day, unless their profile overrides it. */
   readonly dailyPoints: number;
   /**
-   * Monthly platform cap on provider spend, in US dollars. At it, only draft quality works; the spend alarms
-   * fire at 80% and 100% of it, and the AWS budget uses the same total.
+   * Monthly platform cap on provider spend, in US dollars. At it, only draft quality works; the weekly health
+   * report flags 80% and 100% of it, and the AWS budget uses the same total.
    */
   readonly spendCapUsd: number;
   /** Maximum concurrent worker invocations per provider queue. */

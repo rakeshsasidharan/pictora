@@ -1,5 +1,4 @@
 import { loadSeedRegistry, type ModelConfig } from '@pictora/core';
-import type { EmitMetrics } from '@pictora/core/observability';
 import {
   parseEnhancerModel,
   type BedrockModelAccess,
@@ -12,7 +11,7 @@ import {
   checkModelHealth,
   deployedCatalogues,
   deployedEnhancer,
-  reportModelHealth,
+  logModelHealth,
   type BedrockAccessCheck,
   type Catalogues,
   type ModelHealthReport,
@@ -180,36 +179,31 @@ describe('checkModelHealth', () => {
   });
 });
 
-describe('reportModelHealth', () => {
-  it('publishes the problem count, 0 when healthy, and logs each problem', () => {
-    const metrics = vi.fn<EmitMetrics>();
-    reportModelHealth({ checked: ['a'], problems: [], unavailable: [] }, metrics);
-    expect(metrics).toHaveBeenLastCalledWith([
-      { name: 'ModelHealthProblems', value: 0, unit: 'Count' },
-    ]);
-    reportModelHealth(
-      {
-        checked: ['gpt-image-2'],
-        problems: [
-          {
-            modelId: 'gpt-image-2',
-            provider: 'openai',
-            providerModelId: 'gpt-image-2',
-            reason: 'missing',
-          },
-        ],
-        unavailable: [],
-      },
-      metrics,
-    );
-    expect(metrics).toHaveBeenLastCalledWith([
-      { name: 'ModelHealthProblems', value: 1, unit: 'Count' },
-    ]);
+describe('logModelHealth', () => {
+  it('logs each problem by name, then a summary', () => {
+    vi.mocked(log).mockClear();
+    logModelHealth({
+      checked: ['gpt-image-2'],
+      problems: [
+        {
+          modelId: 'gpt-image-2',
+          provider: 'openai',
+          providerModelId: 'gpt-image-2',
+          reason: 'missing',
+        },
+      ],
+      unavailable: ['gemini'],
+    });
     expect(log).toHaveBeenCalledWith(
       'ERROR',
       'Model health problem',
       expect.objectContaining({ modelId: 'gpt-image-2', reason: 'missing' }),
     );
+    expect(log).toHaveBeenLastCalledWith('INFO', 'Model health checked', {
+      checked: 1,
+      problems: 1,
+      unavailable: ['gemini'],
+    });
   });
 });
 
@@ -360,16 +354,12 @@ describe('checkEnhancerHealth', () => {
     expect(bedrockAccess).not.toHaveBeenCalled();
   });
 
-  it('counts an enhancer problem in the published metric', async () => {
+  it('logs an enhancer problem like a model problem', async () => {
     const report = await checkEnhancerHealth(empty(), NOVA, {
       bedrockAccess: access({ ...CALLABLE, authorization: 'NOT_AUTHORIZED' }),
       catalogues: healthyCatalogues(),
     });
-    const metrics = vi.fn<EmitMetrics>();
-    reportModelHealth(report, metrics);
-    expect(metrics).toHaveBeenCalledWith([
-      { name: 'ModelHealthProblems', value: 1, unit: 'Count' },
-    ]);
+    logModelHealth(report);
     expect(log).toHaveBeenCalledWith(
       'ERROR',
       'Model health problem',

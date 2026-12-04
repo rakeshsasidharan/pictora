@@ -20,7 +20,7 @@ This document describes how Pictora is built: components, data model, job pipeli
 | Secrets and config | Secrets Manager for provider keys; model registry in DynamoDB, seeded from a JSON file in the repo |
 | Image delivery | S3 presigned GET URLs (15 min); uploads via S3 presigned POST |
 | Infrastructure as code | AWS CDK v2 (TypeScript) |
-| Observability | Powertools for AWS Lambda (TypeScript) logs and metrics, CloudWatch dashboard and alarms, AWS Budgets |
+| Observability | Powertools for AWS Lambda (TypeScript) logs and metrics, CloudWatch dashboard, a weekly health report email (no alarms), AWS Budgets |
 | Testing | Vitest (unit), React Testing Library (components), CDK assertions (infra), Playwright (end to end against dev with a mock provider) |
 
 Images use S3 presigned URLs rather than CloudFront signed URLs. They need no CloudFront key pair to manage, and edge caching adds little for private images seen by one user.
@@ -41,7 +41,7 @@ pictora/
 ├── worker/                 Lambda handlers (container image)
 │   ├── src/generate.ts     SQS consumer: moderate → generate/edit → store → settle
 │   ├── src/sweeper.ts      scheduled: fail and refund stuck jobs
-│   ├── src/model_health.ts scheduled: check registry models still exist
+│   ├── src/health_report.ts scheduled: weekly health report email (models, metrics, spend)
 │   └── Dockerfile
 ├── packages/
 │   ├── core/               shared types, zod schemas, registry types, points maths, size mapping
@@ -76,7 +76,7 @@ flowchart LR
     Worker --> Providers[OpenAI · Gemini · Bedrock]
     User -- "presigned GET / POST" --> Images
     Q1 & Q2 & Q3 -. after 3 failed receives .-> DLQ[SQS dead-letter queue]
-    Sched[EventBridge schedules] --> Sweeper[Sweeper + model health Lambdas]
+    Sched[EventBridge schedules] --> Sweeper[Sweeper + weekly health report Lambdas]
 ```
 
 ### 3.1 Web app on Lambda
@@ -93,10 +93,10 @@ flowchart LR
 
 - Container image Lambda on arm64 (needed for `sharp`, which has a native binary), 1536 MB, 180 s timeout. One image (`worker/Dockerfile`, on the AWS Lambda Node.js 22 base image) holds every handler as a bundled `<name>.mjs`; each function picks its handler with the image command, for example `generate.handler`.
 - One SQS queue per provider (`openai`, `gemini`, and `bedrock` in P1), each with its own event source mapping. The dev-only `mock` provider has no queue of its own: its jobs go through the `openai` queue. The app gets the queue URLs as `<PROVIDER>_QUEUE_URL` environment variables and may only send to them. Batch size 1, `ReportBatchItemFailures`, and `maximumConcurrency` 5 per queue (set in config) to stay inside provider rate limits.
-- Visibility timeout 1,080 s (6 × the function timeout, as AWS recommends). `maxReceiveCount` 3, then the dead-letter queue, which has an alarm.
+- Visibility timeout 1,080 s (6 × the function timeout, as AWS recommends). `maxReceiveCount` 3, then the dead-letter queue, which the weekly health report checks (section 11).
 - Scheduled functions, triggered by EventBridge:
   - `sweeper` (every 5 min): marks jobs stuck in `running` for over 5 min, or in `queued` for over 10 min, as `failed`, refunds points, and frees the concurrency slot. It finds them through the active-jobs index (section 4), and each refund is conditional on the job still being in the status it was found in.
-  - `model_health` (daily, 06:00 UTC): checks every enabled registry model against its provider's models list: OpenAI's models list, the Gemini models list (same `@google/genai` backend as the adapter), and for Bedrock, `ListFoundationModels` for Stability AI plus the active system-defined inference profiles that route to a Stability model (`bedrock:ListFoundationModels`, `bedrock:ListInferenceProfiles`). A model with an `inferenceProfileId` is looked up by that profile, the ID the adapter invokes; the image tools' models are reachable only through a `us.` profile and aren't in `ListFoundationModels`. A model that is missing, marked legacy by Bedrock, or retiring within 60 days (the registry's `eolDate` or Bedrock's end of life) is logged by name and counted in `ModelHealthProblems`; the model health alarm emails the admin, which covers the model-retirement risk in the PRD. It then checks the prompt enhancer (`ENHANCER_MODEL`, the same value as the app's): a `bedrock:` enhancer through `GetFoundationModelAvailability` (`bedrock:GetFoundationModelAvailability`), which must say the agreement, authorization, entitlement and region are all available, or it is flagged `not_callable` (a model can be listed and active yet not callable, as GPT-5.6 Luna was, #194); a `gemini:` enhancer must be in the Gemini models list; the mock is skipped (#195). A provider whose list or access check can't be read is logged and skipped, never flagged.
+  - Model health, run by the weekly health report (section 11; `worker/src/model_health.ts`): checks every enabled registry model against its provider's models list: OpenAI's models list, the Gemini models list (same `@google/genai` backend as the adapter), and for Bedrock, `ListFoundationModels` for Stability AI plus the active system-defined inference profiles that route to a Stability model (`bedrock:ListFoundationModels`, `bedrock:ListInferenceProfiles`). A model with an `inferenceProfileId` is looked up by that profile, the ID the adapter invokes; the image tools' models are reachable only through a `us.` profile and aren't in `ListFoundationModels`. A model that is missing, marked legacy by Bedrock, or retiring within 60 days (the registry's `eolDate` or Bedrock's end of life) is logged by name and listed in the weekly health report email, which covers the model-retirement risk in the PRD. It then checks the prompt enhancer (`ENHANCER_MODEL`, the same value as the app's): a `bedrock:` enhancer through `GetFoundationModelAvailability` (`bedrock:GetFoundationModelAvailability`), which must say the agreement, authorization, entitlement and region are all available, or it is flagged `not_callable` (a model can be listed and active yet not callable, as GPT-5.6 Luna was, #194); a `gemini:` enhancer must be in the Gemini models list; the mock is skipped (#195). A provider whose list or access check can't be read is logged and reported as not checked, never flagged.
 - `batch_submit` and `batch_poll` (each every 15 min): the batch submitter and poller for batch mode (section 5.4), 1536 MB, 600 s timeout.
 - `success_metrics` (daily, 00:30 UTC): computes the success metrics summaries (section 11.1) for the 8 days before today. A failed run is retried once; a rerun gives the same summaries.
 - Account purge (AUTH-3): `purge` in the same image, fed by the `purge` queue (batch size 1, dead-letter queue after 3 receives). `DELETE /api/me` sends it `{ sub, username }`. It deletes every item under `USER#<sub>` (the profile last), every object under `users/<sub>/` and `uploads/<sub>/`, then the Cognito user; each step skips what is already gone, so a retry is safe. While the profile still has `activeJobs`, it puts the message back with a 60 s delay, up to 10 times, so a finishing job doesn't write images back after the purge.
@@ -186,7 +186,7 @@ Points are integers, and 1 point is $0.01 of provider list price.
 - **Refund** (failure or block): `ADD used :-p` and decrement `activeJobs`, in the same transaction that sets the job's final status, and count the failure or block in `STATS#…`. If the provider had already answered (for example, storing the images failed), its cost is still added to the platform spend.
 - **Rate limit:** 10 jobs a minute, via `ADD count :1` on `RATE#<minute>` with the condition `count < 10`, as a fourth item of the reserve transaction. A transaction cancelled by a concurrent one (`TransactionConflict`) is retried. Enhancer calls and upload requests take a slot in the same window. The `testers` group (the e2e test account) gets 50 a minute instead (`rateLimitPerMinute` in `packages/core`): one e2e run makes about 15 of these requests in parallel, mostly within one minute. Daily points and the 2-running-jobs cap are the same for testers.
 - **Errors:** error answers are `{ error, code }`, where `error` is a plain-language message for the user (GEN-10).
-- **Platform cap:** at job creation, a request for a quality other than `draft` reads `PLATFORM/SPEND#<month>`. If `spentCents` has reached the cap (`SPEND_CAP_CENTS` from `spendCapUsd` in config: $100 in prod, $20 in dev), it is refused with 403 `premium_paused` and the message "Premium models are paused until <1st of next month>…". `GET /api/models` and the generate page mark those qualities `paused`, and the UI disables them. After each job with a provider cost, the worker records the cap on the spend item and publishes the month's total as the `MonthlySpendCents` metric (Embedded Metric Format, namespace `Pictora/<env>`); alarms at 80% and 100% of the cap email the admin. A small overrun from jobs already in flight is accepted.
+- **Platform cap:** at job creation, a request for a quality other than `draft` reads `PLATFORM/SPEND#<month>`. If `spentCents` has reached the cap (`SPEND_CAP_CENTS` from `spendCapUsd` in config: $100 in prod, $20 in dev), it is refused with 403 `premium_paused` and the message "Premium models are paused until <1st of next month>…". `GET /api/models` and the generate page mark those qualities `paused`, and the UI disables them. After each job with a provider cost, the worker records the cap on the spend item and publishes the month's total as the `MonthlySpendCents` metric (Embedded Metric Format, namespace `Pictora/<env>`), which the dashboard shows; the weekly health report flags the month's spend at 80% and 100% of the cap (section 11). A small overrun from jobs already in flight is accepted.
 - The reset at 00:00 UTC comes for free, because the usage key is per day.
 
 ### 4.2 Collections, tags and search (COL-1 to COL-4, #41)
@@ -518,9 +518,9 @@ Secrets are read once per Lambda cold start and cached for 5 minutes.
 ## 11. Observability
 
 - **Logs:** Powertools Logger (`createLog` in `@pictora/core/observability`; service `pictora-app` or `pictora-worker`), as JSON, with `jobId`, `userSub` (a 16-character SHA-256), `modelId`, `provider`, `latencyMs`, `costCents` and `outcome`. Prompt fields (`prompt`, `enhancedPrompt`, `sentPrompt`, `avoid`, `negativePrompt`, `instruction`, `editInstruction`) are dropped from every line below debug level. Retention: 30 days in dev, 90 days in prod, for every function's log group (CDK's dev-only bucket auto-delete helper aside).
-- **Metrics:** Powertools Metrics (EMF), under namespace `Pictora/<env>`, each with the dimension `service = pictora`: `JobsCreated` and `PointsReserved` (app), `JobsSucceeded`, `JobsFailed` (the sweeper's too), `JobsBlocked`, `ProviderLatencyMs` (with a `provider` dimension), `ProviderCostCents` (worker), `EnhancerLatencyMs` (app), and `ModelHealthProblems` (model health).
+- **Metrics:** Powertools Metrics (EMF), under namespace `Pictora/<env>`, each with the dimension `service = pictora`: `JobsCreated` and `PointsReserved` (app), `JobsSucceeded`, `JobsFailed` (the sweeper's too), `JobsBlocked`, `ProviderLatencyMs` (with a `provider` dimension), `ProviderCostCents` (worker), and `EnhancerLatencyMs` (app); the worker also publishes `MonthlySpendCents`, the month's spend so far, with no dimensions.
 - **Dashboard** (`pictora-<env>`): jobs by status, job error rate, app 5xx, p50 and p95 latency per provider, queue depth and oldest message age per queue, dead-letter queue depth, spend today (`ProviderCostCents`), spend this month (`MonthlySpendCents`), and points reserved today.
-- **Alarms** (sent to SNS, then email, with recovery notices): failed jobs above 5% of finished jobs over 15 min, p95 latency above 60 s per provider, dead-letter queue above 0, oldest message older than 5 min in any provider queue or the purge queue, app 5xx above 1%, monthly spend at 80% and 100% of the cap (`MonthlySpendCents`), and model health problems or a failed model health run.
+- **Weekly health report** (#201), in place of CloudWatch alarms, which cost money for an app that doesn't need minute-by-minute alerting: `HealthReportFunction` in the `Monitoring` stack runs the worker image's `health_report` handler every Monday at 06:00 UTC and publishes one email to `pictora-<env>-alerts`. It covers the 7 days before the run, with the levels in `packages/core/src/health.ts`: model and enhancer health (section 3.2), 5-minute periods with app 5xx over 1% of requests, 15-minute periods with over 5% of finished jobs failing, 15-minute periods with p95 latency over 60 s per provider, 5-minute periods with a message older than 5 minutes in any provider queue or the purge queue, any message in the dead-letter queue, and the month's spend (`PLATFORM/SPEND#<month>`) at 80% and 100% of the cap. It reads metrics with `cloudwatch:GetMetricData`. Each line is OK, LOOK or NOT CHECKED (its data couldn't be read); the subject says `all clear` or counts the rest. It is sent every week, so a quiet week still shows the check ran. A run that throws (bad config, or the email not sent) isn't retried; its async failure destination is the same topic, so it is emailed too. An outage can go unnoticed for up to a week, which is accepted for this app.
 - **Budgets:** AWS Budgets alerts at 50%, 80% and 100% of the monthly budget, which is the platform cap (`spendCapUsd`), so AWS spend (Bedrock included) alerts at the same levels as provider spend. Set OpenAI and Google billing alerts at the same levels by hand.
 
 ### 11.1 Success metrics
@@ -622,7 +622,7 @@ Gaps fixed in this audit: `GET /api/models` checks the session itself instead of
 | API routes | Vitest + DynamoDB Local (Docker service) | Reserve, settle and refund transactions, limits, ownership checks | CI |
 | Worker | Vitest + DynamoDB Local + mock provider | Full job lifecycle, idempotency on redelivery, sweeper | CI |
 | UI components | Vitest + React Testing Library | Prompt form, model picker, points display, gallery, edit panel | CI |
-| Infra | CDK assertions | Resource settings (encryption, public access blocks, alarms, IAM scope) and snapshot | CI |
+| Infra | CDK assertions | Resource settings (encryption, public access blocks, no CloudWatch alarms, IAM scope) and snapshot | CI |
 | End to end | Playwright (`e2e/`, Chromium) | Health, sign in and out (a dedicated Cognito test user in the `testers` group), landing page, generate with the mock provider, edit, gallery, delete; accessibility (`@axe-core/playwright` with the WCAG 2.2 AA rules on the landing, terms, generate, gallery, edit, image detail and account pages in both themes, failing on serious or critical violations; no horizontal scroll at 360, 768 and 1280 px; a generate → edit → download flow by keyboard alone); a teardown deletes the test user's images after each run; refuses to run against prod | After each dev deploy |
 | Live provider check | Script (`npm run check:providers`) | One image per enabled model at its cheapest quality, plus the OpenAI moderation endpoint and one real rewrite by the environment's prompt enhancer (`enhancerModel` in `infra/cdk.json`, or `--enhancer <model>|none`; the mock is skipped, #195); reads keys from Secrets Manager and refuses to run in CI | Manual before a prod release |
 
@@ -649,7 +649,7 @@ Gaps fixed in this audit: `GET /api/models` checks the session itself instead of
 | `Auth` | us-west-2 | Cognito user pool, Google IdP, managed login domain, `admins` and `testers` groups, pre-sign-up Lambda |
 | `Jobs` | us-west-2 | SQS queues (`openai`, `gemini`, `bedrock`, `purge`) + dead-letter queue, worker Lambda, sweeper, model health, account purge Lambda (`cognito-idp:AdminDeleteUser` on the user pool), read access to the OpenAI and Gemini secrets (created by hand, section 10), and `bedrock:InvokeModel` on the Bedrock models in `models.json` (for the image tools, their `us.` inference profiles and the foundation models in us-east-1, us-east-2 and us-west-2 they route to) |
 | `Web` | us-west-2 | App Lambda + Function URL, assets bucket, CloudFront, DNS record, Cognito app client and its managed login branding style, app config parameter |
-| `Monitoring` | us-west-2 | Dashboard, alarms, SNS topic, budget |
+| `Monitoring` | us-west-2 | Dashboard, SNS topic, weekly health report Lambda and schedule, budget |
 
 **Certificate lifecycle**
 
@@ -674,7 +674,7 @@ These are estimates for launch traffic (under 1,000 users a month) and should be
 | SQS, EventBridge | Under $0.10 |
 | Cognito | $0 under the free tier's monthly active user limit |
 | Secrets Manager | About $1.20 a month per environment (3 secrets at $0.40) |
-| CloudWatch logs, metrics, alarms | $3–5 |
+| CloudWatch logs, metrics, dashboard (no alarms) | $1–3 |
 | ECR | Under $0.50 |
 | **Total** | **About $5–12 a month per environment** |
 

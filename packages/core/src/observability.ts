@@ -16,7 +16,6 @@ export const METRIC_NAMES = [
   'ProviderCostCents',
   'PointsReserved',
   'EnhancerLatencyMs',
-  'ModelHealthProblems',
 ] as const;
 export type MetricName = (typeof METRIC_NAMES)[number];
 

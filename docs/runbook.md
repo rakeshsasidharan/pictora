@@ -6,7 +6,8 @@ How to operate Pictora in production: deploys, incidents, user and model actions
 | --- | --- | --- |
 | Site | https://dev.pictora.rpillai.dev | https://pictora.rpillai.dev |
 | Table | `pictora-dev` | `pictora-prod` |
-| Alarm topic | `pictora-dev-alerts` | `pictora-prod-alerts` (emails `ALERT_EMAIL`) |
+| Alert topic | `pictora-dev-alerts` | `pictora-prod-alerts` (emails `ALERT_EMAIL`) |
+| Weekly health report | Mondays 06:00 UTC | Mondays 06:00 UTC |
 | Dashboard | CloudWatch `pictora-dev` | CloudWatch `pictora-prod` |
 | Admin pages | `/admin` | `/admin` |
 
@@ -62,9 +63,32 @@ aws cognito-idp admin-disable-user --region us-west-2 --user-pool-id <pool id> -
 aws cognito-idp admin-user-global-sign-out --region us-west-2 --user-pool-id <pool id> --username <username>
 ```
 
-## Respond to a spend alarm
+## Weekly health report
 
-The `pictora-prod-spend-80` and `pictora-prod-spend-100` alarms, and the AWS budget at 50%, 80% and 100% of $100, email `ALERT_EMAIL`.
+Every Monday at 06:00 UTC each environment emails one health report to `ALERT_EMAIL` (#201). There are no CloudWatch alarms. The subject is `Pictora <env> weekly health: all clear`, or counts the lines to look at and the checks that couldn't run. It covers the 7 days before the run:
+
+| Section | A LOOK line means | Do |
+| --- | --- | --- |
+| Models and enhancer | A model is missing at its provider, marked legacy, retiring within 60 days, or (the enhancer) not callable by the account | Kill the model (above), or switch `enhancerModel` ("Respond to a provider outage") |
+| App and jobs | 5-minute periods with app 5xx over 1%, or 15-minute periods with over 5% of finished jobs failing | Logs Insights on the app or worker log group for the time given |
+| Provider latency | 15-minute periods with p95 over 60 s for a provider | "Respond to a provider outage" |
+| Queues | A message waited over 5 minutes in a queue, or any message reached the dead-letter queue | "Redrive the dead-letter queue" |
+| Spend | The month's spend reached 80% or 100% of the cap | "Respond to high spend" |
+
+A NOT CHECKED line is a check whose data couldn't be read; the `HealthReport` log group says why. If the run itself fails (bad config, or the email not sent), the failure is emailed to the same address as a JSON message from AWS Lambda.
+
+Run the report now, for example to confirm a fix before the next Monday:
+
+```sh
+fn=$(aws lambda list-functions --region us-west-2 --query "Functions[?contains(FunctionName, 'Pictora<Env>-Monitoring-HealthReport')].FunctionName" --output text)
+aws lambda invoke --region us-west-2 --function-name "$fn" --invocation-type Event /dev/null
+```
+
+Replace `<Env>` with `Prod` or `Dev`. The email arrives within a minute or two.
+
+## Respond to high spend
+
+The weekly health report flags the month's spend at 80% and 100% of the cap, and the AWS budget emails `ALERT_EMAIL` at 50%, 80% and 100% of $100.
 
 1. Open the `pictora-prod` dashboard: spend today and this month, and which provider drives it.
 2. Open `/admin` for the top users by spend today. One user far above the rest: suspend them, or lower their `dailyPoints`.
@@ -74,21 +98,21 @@ The `pictora-prod-spend-80` and `pictora-prod-spend-100` alarms, and the AWS bud
 
 ## Respond to a provider outage
 
-Signs: `pictora-prod-model-health`, `pictora-prod-<provider>-p95-latency`, `pictora-prod-failure-rate` or `pictora-prod-<provider>-oldest-message` alarms, and failed jobs with provider errors.
+Signs: LOOK lines in the weekly health report for a model, a provider's p95 latency, the job failure rate or a provider queue, and failed jobs with provider errors.
 
 1. Confirm on the provider's status page (status.openai.com, aistudio.google.com/status).
 2. Kill the provider's models (above), so Auto and the pickers use the other provider. Failed jobs are refunded automatically.
 3. Jobs stuck in the provider's queue are failed and refunded by the sweeper after 10 minutes queued or 5 minutes running.
-4. When the provider recovers, switch the models back on and watch the model health alarm return to OK.
+4. When the provider recovers, switch the models back on. To confirm before the next Monday, run the report by hand ("Weekly health report" below).
 
-If the model health alarm names the enhancer (`modelId` is the `ENHANCER_MODEL` value, such as `bedrock:us.amazon.nova-2-lite-v1:0`), users see "The prompt enhancer isn't available right now" and generate from their own words. The `Model health problem` log line in the `ModelHealth` log group says why:
+If the report's model lines name the enhancer (the `ENHANCER_MODEL` value, such as `bedrock:us.amazon.nova-2-lite-v1:0`), users see "The prompt enhancer isn't available right now" and generate from their own words. The line, and the `Model health problem` log line in the `HealthReport` log group, say why:
 
 - `not_callable`: the account may not call the model. `access` shows which part failed; an `agreement` other than `AVAILABLE` is a Marketplace model the account isn't offered (#194). Switch `enhancerModel` for the environment in `infra/cdk.json` to a model it can call and deploy. Check a candidate first with `npm run check:providers -- --env prod --provider bedrock --enhancer bedrock:<model ID>`.
 - `missing`: the provider no longer knows the model. Switch `enhancerModel` the same way.
 
 ## Redrive the dead-letter queue
 
-The `pictora-prod-dlq` alarm fires when a message failed 3 times. The DLQ `pictora-prod-dlq` holds messages from every provider queue and the purge queue for 14 days.
+The weekly health report flags any message in the dead-letter queue, which gets a message after it failed 3 times. The DLQ `pictora-prod-dlq` holds messages from every provider queue and the purge queue for 14 days.
 
 1. Look at the messages, without removing them:
 
@@ -146,7 +170,9 @@ The Google sign-in secret `pictora/prod/google-oauth` (`{ clientId, clientSecret
 
 Do each on prod before turning off beta mode, and tick it in the launch checklist on issue #33.
 
-### Test the alarms
+### Test the alert emails
+
+Done for launch with CloudWatch alarms, which #201 replaced with the weekly health report. To test the emails now:
 
 1. Confirm the email subscription: the topic needs a confirmed subscriber.
 
@@ -156,14 +182,7 @@ Do each on prod before turning off beta mode, and tick it in the launch checklis
    ```
 
    No subscriber means `ALERT_EMAIL` wasn't set when prod last deployed: set it and deploy. `PendingConfirmation` means the email from AWS hasn't been confirmed yet.
-2. Force an alarm into ALARM. It returns to its real state at the next evaluation, within minutes:
-
-   ```sh
-   aws cloudwatch set-alarm-state --region us-west-2 --alarm-name pictora-prod-dlq \
-     --state-value ALARM --state-reason 'Launch drill: testing alarm emails'
-   ```
-
-3. Check that the alarm email arrives at `ALERT_EMAIL`, then the OK email when it recovers.
+2. Run the weekly health report by hand ("Weekly health report" below), and check that its email arrives at `ALERT_EMAIL`.
 
 ### Restore a backup (point-in-time recovery)
 

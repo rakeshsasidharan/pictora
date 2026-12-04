@@ -6,7 +6,7 @@ describe('worker handlers', () => {
     expect(WORKER_HANDLERS).toEqual([
       'generate',
       'sweeper',
-      'model_health',
+      'health_report',
       'purge',
       'success_metrics',
       'batch_submit',

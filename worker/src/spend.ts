@@ -33,7 +33,7 @@ export function spendMetricLine(namespace: string, spentCents: number, now: Date
 
 /**
  * After a job's provider cost is added to `PLATFORM/SPEND#<month>`, records the configured cap on the same item
- * and publishes the month's total so far as `MonthlySpendCents`, which the 80% and 100% spend alarms watch.
+ * and publishes the month's total so far as `MonthlySpendCents`, which the dashboard shows.
  * Best effort: a failure is logged, never thrown, since the job itself is already recorded.
  */
 export async function reportMonthlySpend(

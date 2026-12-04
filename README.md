@@ -81,4 +81,4 @@ The email must be in lower case, since the sign-up check lowers the address befo
 
 ### Platform spend cap
 
-Provider spend for the month is counted in `PK = PLATFORM`, `SK = SPEND#<yyyy-mm>` (`spentCents`). Once it reaches the cap (`spendCapUsd` in `infra/cdk.json`: $20 in dev, $100 in prod), only Draft quality can be used until the start of next month (UTC), and the spend alarms email at 80% and 100%. Raising the cap is a config change and a deploy.
+Provider spend for the month is counted in `PK = PLATFORM`, `SK = SPEND#<yyyy-mm>` (`spentCents`). Once it reaches the cap (`spendCapUsd` in `infra/cdk.json`: $20 in dev, $100 in prod), only Draft quality can be used until the start of next month (UTC), and the weekly health report flags 80% and 100%. Raising the cap is a config change and a deploy.
