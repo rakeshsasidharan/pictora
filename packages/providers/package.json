@@ -37,12 +37,12 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@aws-sdk/client-bedrock": "^3.1182.0",
-    "@aws-sdk/client-bedrock-runtime": "^3.1182.0",
-    "@aws-sdk/client-secrets-manager": "^3.1182.0",
-    "@google/genai": "^3.6.1",
+    "@aws-sdk/client-bedrock": "^3.1184.0",
+    "@aws-sdk/client-bedrock-runtime": "^3.1184.0",
+    "@aws-sdk/client-secrets-manager": "^3.1184.0",
+    "@google/genai": "^3.7.0",
     "@pictora/core": "^0.0.0",
-    "openai": "^7.66.0",
+    "openai": "^7.69.0",
     "sharp": "^0.35.6"
   }
 }
