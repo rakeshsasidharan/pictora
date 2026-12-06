@@ -1,6 +1,6 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
-import disposableDomains from 'disposable-email-domains-js/dist/dict/disposable_email_blocklist.json' with { type: 'json' };
+import { disposableEmailBlocklist } from 'disposable-email-domains-js';
 // Imported from source and bundled by esbuild, so synth and tests don't need packages/core built first.
 import { recordSignUp, type AbuseTable } from '../../packages/core/src/abuse_store.js';
 import { BETA_REJECTION_MESSAGE, betaModeFromEnv } from '../../packages/core/src/beta.js';
@@ -11,7 +11,7 @@ import { isAllowlisted } from '../../packages/core/src/beta_store.js';
  * `disposable-email-domains-js`, which Dependabot keeps up to date.
  */
 export const DISPOSABLE_DOMAINS: ReadonlySet<string> = new Set(
-  (disposableDomains as string[]).map((domain) => domain.toLowerCase()),
+  disposableEmailBlocklist().map((domain) => domain.toLowerCase()),
 );
 
 /** The subset of Cognito's pre-sign-up event this handler reads; the rest is returned untouched. */
