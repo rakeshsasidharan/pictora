@@ -10,15 +10,15 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@aws-sdk/client-dynamodb": "^3.1182.0",
-    "@aws-sdk/lib-dynamodb": "^3.1182.0",
-    "aws-cdk": "^2.1149.0",
-    "tsx": "^4.23.15",
+    "@aws-sdk/client-dynamodb": "^3.1193.0",
+    "@aws-sdk/lib-dynamodb": "^3.1193.0",
+    "aws-cdk": "^2.1151.0",
+    "tsx": "^4.23.16",
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "aws-cdk-lib": "^2.278.0",
+    "aws-cdk-lib": "^2.279.0",
     "constructs": "^10.8.1",
-    "disposable-email-domains-js": "^2.5.0"
+    "disposable-email-domains-js": "^2.9.0"
   }
 }

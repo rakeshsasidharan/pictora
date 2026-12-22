@@ -4207,6 +4207,9 @@ exports[`PictoraDev stage > matches the snapshot > PictoraDev-Web 1`] = `
       "aws-cn": {
         "zoneId": "Z3RFFRIM2A3IF5",
       },
+      "aws-eusc": {
+        "zoneId": "Z02010231DDS20FNRTLEC",
+      },
     },
   },
   "Outputs": {
